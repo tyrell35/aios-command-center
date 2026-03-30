@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AIOS Command Center — Infinity Clients</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234F7CFF'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-weight='900' font-size='16' font-family='system-ui'>IC</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.2/babel.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-0:#06060B;--bg-1:#0C0C14;--bg-2:#12121C;--bg-card:#171722;--bg-card-h:#1E1E2C;
+  --bdr:rgba(255,255,255,0.06);--bdr-a:rgba(255,255,255,0.14);
+  --t1:#F2F2FA;--t2:#9898B0;--t3:#5A5A74;
+  --blue:#4F7CFF;--purple:#8B5CF6;--green:#00E676;--amber:#FFD740;--rose:#FF4D6A;--teal:#2DD4BF;--cyan:#22D3EE;
+  --g-blue:rgba(79,124,255,0.12);--g-purple:rgba(139,92,246,0.12);--g-green:rgba(0,230,118,0.10);
+}
+html{background:var(--bg-0);color:var(--t1);font-family:'Outfit',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+::selection{background:var(--blue);color:white}
+input::placeholder{color:var(--t3)}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--blue);text-decoration:none}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useMemo,useCallback}=React;
+
+// ═══════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════
+
+const CATEGORIES=[
+  {id:"all",label:"All",icon:"◉"},
+  {id:"skills",label:"Claude Skills",icon:"⚡"},
+  {id:"platforms",label:"Platforms & Apps",icon:"◈"},
+  {id:"agents",label:"Boardroom Agents",icon:"🎯"},
+  {id:"ops",label:"Ops & Infra",icon:"⚙"},
+  {id:"channels",label:"Slack Channels",icon:"💬"},
+];
+
+const WORKFLOWS=[
+  {id:"campaign",label:"Build a Campaign",icon:"📢",color:"--blue"},
+  {id:"hiring",label:"Hire Someone",icon:"👤",color:"--purple"},
+  {id:"reporting",label:"Client Reporting",icon:"📊",color:"--green"},
+  {id:"prospecting",label:"Prospect & Outreach",icon:"🎯",color:"--amber"},
+  {id:"creative",label:"Create Content",icon:"🎨",color:"--rose"},
+  {id:"ops-review",label:"Review Operations",icon:"⚙",color:"--teal"},
+];
+
+const STATUS={
+  live:{label:"LIVE",color:"var(--green)",bg:"rgba(0,230,118,0.10)"},
+  "in-build":{label:"IN BUILD",color:"var(--amber)",bg:"rgba(255,215,64,0.10)"},
+  planned:{label:"PLANNED",color:"var(--t3)",bg:"rgba(90,90,116,0.15)"},
+};
+
+const ITEMS=[
+  // ── CLAUDE SKILLS ──
+  {id:"fb-ads",name:"Facebook Ads Specialist",category:"skills",status:"live",
+   desc:"Elite ad copy for aesthetic clinics. 20-copy system using Schwartz awareness levels, Halbert, Sugarman, Kennedy & Ogilvy frameworks. Full Meta compliance.",
+   caps:["20-copy ad system (10 long + 10 mid)","Hook engineering across 5 awareness levels","Headlines matched to each copy","Meta compliance checks","A/B variant generation","Offer construction frameworks"],
+   how:"Start a conversation and mention ad copy, Facebook ads, or Instagram ads for any aesthetic treatment. Provide: clinic name, location, treatment, offer, scarcity, target demo, deposit, USP.",
+   workflows:["campaign","creative"],stack:["Claude AI"],
+   trigger:"\"Create ad copy for [treatment]\" or \"Build a 20-copy campaign\""},
+
+  {id:"google-ads",name:"Google Ads Specialist",category:"skills",status:"live",
+   desc:"Google Ads campaign setup for lead gen. Search, Display, and Local Services Ads. Bidding strategies, conversion tracking, landing page optimisation.",
+   caps:["Search campaign setup","Display & LSA campaigns","Bidding strategy selection","Conversion tracking setup","Landing page optimisation","Keyword research & match types"],
+   how:"Mention Google Ads, PPC, or search ads. Provide: business type, location, budget, goal, and existing campaign data.",
+   workflows:["campaign"],stack:["Claude AI"],
+   trigger:"\"Set up Google Ads for [clinic]\" or \"Help with PPC campaign\""},
+
+  {id:"seo",name:"Elite SEO Specialist",category:"skills",status:"live",
+   desc:"Local SEO, technical audits, Google Business Profile, and AI search optimisation (GEO/AEO) for ChatGPT, Perplexity, and Google AI Overviews.",
+   caps:["Keyword research & clustering","Technical SEO audits","Local SEO & GBP setup","Content optimisation","Link building strategies","AI search optimisation (GEO/AEO)"],
+   how:"Mention SEO, rankings, Google Business Profile, or local search. Provide: business name, location, target keywords, current website.",
+   workflows:["campaign","prospecting"],stack:["Claude AI"],
+   trigger:"\"Audit SEO for [website]\" or \"Optimise Google Business Profile\""},
+
+  {id:"recruiter",name:"Elite Recruiter",category:"skills",status:"live",
+   desc:"A-Player recruitment screening. DISC, CCAT, EPP, Emotify assessment evaluation. Role blueprints, interview design, offshore/onshore hiring.",
+   caps:["Candidate screening & scoring","Assessment interpretation (DISC, CCAT, EPP)","Job scorecard creation","Interview process design","Red flag identification","Offshore hiring (PH, SA, MX)"],
+   how:"Mention hiring, recruitment, screening, or candidates. Provide: role title, responsibilities, salary, location preference, assessment results.",
+   workflows:["hiring"],stack:["Claude AI"],
+   trigger:"\"Screen this candidate\" or \"Build a scorecard for [role]\""},
+
+  {id:"mentor",name:"8-Figure Agency Mentor",category:"skills",status:"live",
+   desc:"Strategic advisor for scaling agencies. Financial modelling, client acquisition, sales frameworks, team building, offer construction, churn prevention.",
+   caps:["Growth roadmaps & scaling plans","P&L modelling & profit margins","Client acquisition (organic outreach)","Sales framework design","Offer construction","Churn prevention strategies"],
+   how:"Ask strategic questions about agency growth, pricing, team structure, retention, or scaling. Provide context on current MRR, team size, and goals.",
+   workflows:["prospecting","ops-review"],stack:["Claude AI"],
+   trigger:"\"How do I scale to £20k MRR?\" or \"Help me build an offer\""},
+
+  // ── PLATFORMS & APPS ──
+  {id:"webrevamp",name:"WebRevamp Pro",category:"platforms",status:"in-build",
+   desc:"Agency prospecting weapon. Scan any website across 6 audit dimensions, clone and AI-revamp it, package into before/after pitch packs. Prospect CRM, treatment pages, competitor intel.",
+   caps:["6-pillar website audit engine","AI clone & revamp from any URL","Before/after pitch pack generation","Prospect CRM with bulk-audit","Treatment page generator (SEO)","Competitor scoring & intel"],
+   how:"In development. Tech stack: Next.js + Supabase + Claude API. Internal use, up to 20 seats.",
+   workflows:["prospecting","campaign"],stack:["Next.js","Supabase","Claude API","Vercel"],
+   trigger:"Agency prospecting — audit, revamp, pitch"},
+
+  {id:"talent-kings",name:"Talent Kings v2.0",category:"platforms",status:"in-build",
+   desc:"AI recruitment platform. Multi-source sourcing (LinkedIn, Apollo, Reed, GitHub), composite AI scoring, role blueprints, 12-stage pipeline.",
+   caps:["7+ platform sourcing","AI pre-contact relevance scoring","8 pre-built role blueprints","12-stage candidate pipeline","Claude AI candidate analysis","600+ line sourcing engine"],
+   how:"In development. 34-file codebase ready. Run: npm install → npm run dev. Implementation guide available.",
+   workflows:["hiring"],stack:["Next.js 14","Supabase","Drizzle ORM","Tailwind","Claude API"],
+   trigger:"Find and screen candidates across multiple sources"},
+
+  {id:"visionaire-studio",name:"Visionaire Studio v2",category:"platforms",status:"live",
+   desc:"AI video ad production. Script + storyboard (PAS framework), hook engineering lab (6 triggers), Captions-style CC, raw-video-to-finished-ad pipeline.",
+   caps:["Script + storyboard generator (30s PAS)","Hook engineering lab (6 trigger types)","5 caption style templates","Raw video → finished ad pipeline (10 steps)","Meta compliance checklist","ElevenLabs voiceover integration"],
+   how:"Access via Slack Canvas or deployed artifact. Select treatment, footage type, hook framework → generates full production package.",
+   workflows:["creative","campaign"],stack:["Claude AI","Captions.ai","Opus Clip","RunwayML","Submagic","Descript","ElevenLabs","Make.com"],
+   trigger:"\"Create a video ad for [treatment]\" or \"Generate hooks\""},
+
+  {id:"visionaire-creatives",name:"Visionaire Creatives Studio",category:"platforms",status:"live",
+   desc:"Image creative production for social ads. 9 AI platforms ranked by tier, platform-specific prompts, A/B variant testing (4 psychological triggers), client approval portal.",
+   caps:["9 AI image platforms (Midjourney v7, Flux, Ideogram, etc.)","Platform-specific optimised prompts","Ad copy per creative (headline, body, CTA)","A/B test system (4 psych triggers)","Client approval workflow","Conversion psychology insights"],
+   how:"Access via artifact. Select treatment → generates prompt packages for all 9 platforms with ad copy, visual direction, and psych insights.",
+   workflows:["creative","campaign"],stack:["Midjourney v7","Flux 1.1 Pro","Ideogram v3","NanoBanner AI","Leonardo","Adobe Firefly 4","DALL·E 3","Canva Magic Studio","SDXL"],
+   trigger:"\"Create image creatives for [treatment] ad\""},
+
+  {id:"visionaire-tube",name:"Visionaire Tube",category:"platforms",status:"live",
+   desc:"Faceless YouTube automation. 8-module pipeline: concept → script → Kling 3.0 prompts → storyboard → voiceover → thumbnails → SEO → retention prediction.",
+   caps:["5 viral concepts with 25 title variations","Full 10-min scripts with retention hooks","Kling 3.0 cinema-grade prompts","80-120 shot storyboard breakdown","Thumbnail A/B (8 variants, CTR predictions)","YouTube SEO + algorithm strategy"],
+   how:"Access via artifact. Hit 'Run Full Pipeline' → all 8 modules execute in sequence from concept to upload-ready package.",
+   workflows:["creative"],stack:["Claude AI","Kling 3.0","ElevenLabs"],
+   trigger:"\"Create a YouTube video concept\" or \"Run full pipeline\""},
+
+  {id:"adforge",name:"AdForge HQ",category:"platforms",status:"in-build",
+   desc:"Autonomous media buying intelligence. Windsor AI sync pulls ad-level Meta data daily. Pattern analysis detects winners, creative fatigue, clone opportunities, kill signals.",
+   caps:["Windsor AI daily ad-level sync","Winner detection (CPL < £8, leads ≥ 2)","Creative fatigue detection (frequency > 2.0)","Cross-location clone opportunities","Kill signal generation","Daily Slack intelligence brief"],
+   how:"Auto-runs daily at 06:00 UTC via Vercel cron. Manual: /api/adforge/sync. Briefs → #media-buyer-war-room.",
+   workflows:["campaign","reporting"],stack:["Vercel","Windsor AI","NocoDB","Slack","Meta Marketing API"],
+   trigger:"Autonomous — daily. Check #media-buyer-war-room"},
+
+  {id:"convoking",name:"ConvoKing",category:"platforms",status:"in-build",
+   desc:"Autonomous SMS/WhatsApp lead qualification & booking. BEAUTY framework: greet, qualify (medical, location, availability), FAQs, deposit collection, booking confirmation. CSRs only get escalated warm leads.",
+   caps:["Autonomous lead greeting & engagement","Medical condition screening","FAQ handling (parking, prices, prep)","Date/time finding & deposit collection","GHL task creation on escalation","Slack CSR call notifications"],
+   how:"In build. Architecture: GHL workflow → ConvoKing AI → Make escalation webhook → Rowforge + GHL task + Slack ping.",
+   workflows:["ops-review"],stack:["GHL","Make.com","NocoDB","Slack","WhatsApp Business API"],
+   trigger:"Autonomous — handles all text/WhatsApp. CSRs get Slack pings only"},
+
+  {id:"csr-hub",name:"CSR Operations Hub",category:"platforms",status:"live",
+   desc:"Central command for CSR team (Justine, Samantha, Ryla). Client briefs per account, AI Coach powered by Anthropic, BEAUTY framework training, EOD reporting, escalation workflows. Built on Cursor + Vercel.",
+   caps:["Per-client account briefs","AI Coach (Anthropic-powered, BEAUTY framework)","Lead scenario handling & scripts","EOD report submission","Escalation workflow (AI Coach → Justine → T)","Shift rota & coverage tracking","CSR performance visibility"],
+   how:"Access at dashboards.infinityclients.com/csr-operations-hub. CSRs log in daily, check client briefs, use AI Coach for scenario support, submit EOD reports.",
+   workflows:["ops-review","reporting"],stack:["Next.js","Vercel","Claude API","GitHub"],
+   trigger:"dashboards.infinityclients.com/csr-operations-hub",
+   link:"https://dashboards.infinityclients.com/csr-operations-hub"},
+
+  // ── BOARDROOM AGENTS ──
+  {id:"ceo-agent",name:"CEO Agent",category:"agents",status:"live",
+   desc:"Daily executive brief at 09:45. Reads all agent summaries from Boardroom Log. 90-second brief with 3 decisions needed today.",
+   caps:["Cross-department synthesis","Decision prioritisation","Risk flagging","90-second executive summary"],
+   how:"Automatic — #directors-board-room daily at 09:45 UTC.",
+   workflows:["reporting","ops-review"],stack:["Make.com","Claude/GPT-4o","NocoDB","Slack"],
+   trigger:"Auto daily 09:45 → #directors-board-room"},
+
+  {id:"cmo-agent",name:"CMO Agent",category:"agents",status:"live",
+   desc:"Daily media buying intelligence at 09:00. Campaign Performance + Client Tracker. Kill/scale decisions, budget efficiency, per-location CPL.",
+   caps:["Campaign performance analysis","Kill/scale recommendations","Budget efficiency scoring","Per-location CPL tracking","Ad pattern identification"],
+   how:"Automatic — #media-buyer-war-room daily at 09:00 UTC.",
+   workflows:["campaign","reporting"],stack:["Make.com","Claude/GPT-4o","NocoDB","Windsor AI","Slack"],
+   trigger:"Auto daily 09:00 → #media-buyer-war-room"},
+
+  {id:"coo-agent",name:"COO Agent",category:"agents",status:"live",
+   desc:"Daily operations brief at 08:45. CSR Daily Summary, support tickets, account health. Team performance, capacity, blockers.",
+   caps:["CSR performance tracking","Operational flag detection","Capacity monitoring","Team utilisation analysis"],
+   how:"Automatic — #operations-hq daily at 08:45 UTC.",
+   workflows:["ops-review","reporting"],stack:["Make.com","Claude/GPT-4o","NocoDB","Slack"],
+   trigger:"Auto daily 08:45 → #operations-hq"},
+
+  {id:"cfo-agent",name:"CFO Agent",category:"agents",status:"live",
+   desc:"Weekly financial brief (Monday). Revenue Ledger, Expenses, P&L, MRR Schedule. Revenue vs £20k target, cash health, payment risks.",
+   caps:["Revenue vs target tracking","Cash flow health assessment","Payment risk flagging","Monthly P&L summary","MRR trajectory analysis"],
+   how:"Automatic — #cfo-financial-command weekly Monday.",
+   workflows:["reporting","ops-review"],stack:["Make.com","Claude/GPT-4o","NocoDB","Slack"],
+   trigger:"Auto weekly Mon → #cfo-financial-command"},
+
+  {id:"cso-agent",name:"CSO Agent",category:"agents",status:"live",
+   desc:"Daily sales intelligence at 09:15. Sales Pipeline, Outreach Prospects, Call Log. Pipeline value, Ryla's numbers, conversion health.",
+   caps:["Pipeline value tracking","SDR performance metrics","Conversion rate analysis","Outreach activity monitoring"],
+   how:"Automatic — #sales-command-centre daily at 09:15 UTC.",
+   workflows:["prospecting","reporting"],stack:["Make.com","Claude/GPT-4o","NocoDB","Slack"],
+   trigger:"Auto daily 09:15 → #sales-command-centre"},
+
+  {id:"cs-agent",name:"Client Success Agent",category:"agents",status:"live",
+   desc:"Weekly client health brief (Monday). At-risk clients by name, retention wins, churn signals. Client Health Score, Churn Tracker, Delivery Reports.",
+   caps:["Client health scoring","Churn risk detection","Retention opportunity flagging","Delivery report synthesis"],
+   how:"Automatic — #cs-command-centre weekly Monday.",
+   workflows:["reporting","ops-review"],stack:["Make.com","Claude/GPT-4o","NocoDB","Slack"],
+   trigger:"Auto weekly Mon → #cs-command-centre"},
+
+  {id:"csr-mgmt-agent",name:"CSR Management Agent",category:"agents",status:"live",
+   desc:"Weekly CSR accountability brief (Monday 07:30). Portfolio health score, account performance vs 10-appt benchmark, CSR-by-name accountability, diagnosis (ad issue vs CSR issue).",
+   caps:["Portfolio health scoring (X of Y on track)","Per-account appointment tracking","CSR accountability by name","Diagnosis: ad vs CSR vs deposit issue","Cross-reference with Windsor ad data","Justine priority action item"],
+   how:"Automatic — #cs-command-centre weekly Monday at 07:30 UTC.",
+   workflows:["ops-review","reporting"],stack:["Make.com","Claude/GPT-4o","NocoDB","Windsor AI","Slack"],
+   trigger:"Auto weekly Mon 07:30 → #cs-command-centre"},
+
+  // ── OPS & INFRA ──
+  {id:"rowforge",name:"Rowforge (NocoDB)",category:"ops",status:"live",
+   desc:"Self-hosted database at db.rowforge.io. 48+ tables powering the AIOS. Client Tracker, Client Stats, Campaign Performance, Sales Pipeline, Revenue Ledger, and more.",
+   caps:["Client Tracker (19 active accounts)","Client Stats (events, revenue, deposits)","Campaign Performance (per-location CPL)","Sales Pipeline + Outreach Prospects","Revenue & Expense Ledgers","MRR Payment Schedule","CSR Daily Summary","Boardroom Log","Commission Ledger","Ad Performance (ad-level)","Client Account Briefs","Timely Block IDs"],
+   how:"Access at db.rowforge.io. Connected to Make.com via 'RowForge DB Connection'. Base ID: pen2rul2xienc1g.",
+   workflows:["reporting","ops-review"],stack:["NocoDB","Hetzner VPS","Elestio"],
+   trigger:"db.rowforge.io",link:"https://db.rowforge.io"},
+
+  {id:"make",name:"Make.com Scenarios",category:"ops",status:"live",
+   desc:"Automation engine with 30+ scenarios. Boardroom agents, Windsor sync, CSR summary, sales logger, ConvoKing escalation, Slack alerts, client delivery workflows.",
+   caps:["7 Boardroom Agent scenarios","Windsor AI → Rowforge daily sync","CSR Daily Summary rollup","Sales Pipeline logger (DEAL + SDR EOD)","ConvoKing escalation handler","CFO Revenue Logger","Client delivery reporting"],
+   how:"Access at make.com. Team ID: 2097809. Organised in folders.",
+   workflows:["ops-review"],stack:["Make.com","NocoDB","GHL","Slack","Windsor AI"],
+   trigger:"make.com",link:"https://make.com"},
+
+  {id:"ghl",name:"GoHighLevel (GHL)",category:"ops",status:"live",
+   desc:"CRM and client subaccount management. Lead capture, booking, pipeline management, workflows, SMS/WhatsApp delivery for 19 client accounts.",
+   caps:["Client subaccount management (19)","Lead capture & form builders","Appointment booking calendars","Pipeline & opportunity tracking","Workflow automations","SMS/WhatsApp delivery","ConvoKing AI integration"],
+   how:"Access via GHL dashboard. Each client has own subaccount. CSR tasks assigned here.",
+   workflows:["campaign","ops-review"],stack:["GoHighLevel"],
+   trigger:"GHL — CRM & client delivery"},
+
+  {id:"vibe",name:"Vibe Prospecting",category:"ops",status:"live",
+   desc:"Lead sourcing and business enrichment. UK = 'GB' country code. Regional filtering manual post-export. Finding aesthetic clinic prospects.",
+   caps:["Business search with filters","Contact enrichment","Export to CSV","Business event tracking"],
+   how:"Connected as MCP in Claude. Search clinics by location, revenue, employees. Use 'GB' for UK.",
+   workflows:["prospecting"],stack:["Explorium API"],
+   trigger:"\"Find clinics in [area]\" via Claude"},
+
+  {id:"windsor",name:"Windsor AI",category:"ops",status:"live",
+   desc:"Marketing data connector. Facebook/Meta ad data at campaign, ad set, and ad level. 10 client ad accounts connected. Feeds AdForge + CMO Agent.",
+   caps:["Facebook/Meta ad data sync","Campaign, ad set, and ad level metrics","10 client accounts connected","CPL, CTR, spend, leads, frequency","Daily automated sync via Make.com"],
+   how:"MCP in Claude + Make scenario (10.5). Auto-sync 06:00 UTC daily.",
+   workflows:["campaign","reporting"],stack:["Windsor AI API"],
+   trigger:"Auto-syncs daily — or pull via Claude"},
+
+  {id:"aios-server",name:"AIOS Server (Vercel)",category:"ops",status:"live",
+   desc:"Deployed Node.js server. GitHub: tyrell35/infinity-clients-aios. Cron jobs for Telegram brief (08:00), boardroom agents, AdForge sync (06:00).",
+   caps:["CSR Support Agent endpoint","Outreach Assistant endpoint","Telegram Daily Brief (08:00)","AdForge sync cron (06:00)","Boardroom agent orchestration","All agent API endpoints"],
+   how:"Deployed on Vercel. GitHub: github.com/tyrell35/infinity-clients-aios.",
+   workflows:["ops-review"],stack:["Vercel","Node.js","GitHub"],
+   trigger:"Runs 24/7 on Vercel"},
+
+  // ── SLACK CHANNELS ──
+  {id:"ch-directors",name:"#directors-board-room",category:"channels",status:"live",
+   desc:"CEO daily brief (09:45) + CFO weekly brief (Monday). Executive synthesis of all agent reports.",
+   caps:["CEO daily brief (09:45)","CFO weekly brief (Monday)","Strategic decisions"],
+   how:"Read daily. CEO and CFO agents post automatically.",workflows:["reporting"],stack:["Slack"],trigger:"Daily 09:45 + Weekly Mon"},
+
+  {id:"ch-media",name:"#media-buyer-war-room",category:"channels",status:"live",
+   desc:"CMO daily brief + AdForge intelligence. Kill/scale decisions, CPL tracking, winner detection, ad pattern analysis.",
+   caps:["CMO daily brief (09:00)","AdForge intelligence brief (06:00)","Kill/scale/clone signals"],
+   how:"Check daily for campaign decisions.",workflows:["campaign","reporting"],stack:["Slack"],trigger:"Daily 06:00 + 09:00"},
+
+  {id:"ch-sales",name:"#sales-command-centre",category:"channels",status:"live",
+   desc:"CSO daily brief + deal/SDR logging. Post 'DEAL:' for pipeline. Post 'SDR EOD' for outreach. Bot confirms in thread.",
+   caps:["CSO daily brief (09:15)","DEAL: format logging","SDR EOD format logging","Auto-confirmation in thread"],
+   how:"Deals: 'DEAL: Name | Stage | £Value | Package | Notes'. SDR: 'SDR EOD: DMs: X | Replies: Y | Numbers: Z | Calls: W'.",
+   workflows:["prospecting","reporting"],stack:["Slack"],trigger:"Daily 09:15 + manual logging"},
+
+  {id:"ch-ops",name:"#operations-hq",category:"channels",status:"live",
+   desc:"COO daily brief. Team performance, CSR utilisation, operational blockers, capacity monitoring.",
+   caps:["COO daily brief (08:45)","Operational flag alerts","Team performance tracking"],
+   how:"Check daily. COO agent posts automatically.",workflows:["ops-review","reporting"],stack:["Slack"],trigger:"Daily 08:45"},
+
+  {id:"ch-cs",name:"#cs-command-centre",category:"channels",status:"live",
+   desc:"Client Success weekly + CSR Management weekly + ConvoKing escalation alerts. At-risk clients, CSR accountability, warm lead call pings.",
+   caps:["Client Success weekly (Monday)","CSR Management weekly (Monday 07:30)","ConvoKing escalation alerts","CSR call task notifications"],
+   how:"CSRs: watch for escalation pings — call within 5 minutes. Weekly briefs flag at-risk accounts and CSR performance.",
+   workflows:["ops-review","reporting"],stack:["Slack"],trigger:"Weekly Mon + real-time alerts"},
+
+  {id:"ch-cfo",name:"#cfo-financial-command",category:"channels",status:"live",
+   desc:"CFO weekly brief + expense logging. Post 'EXPENSE:' to log costs. Revenue, P&L, MRR tracking.",
+   caps:["CFO weekly brief (Monday)","EXPENSE: format logging","Revenue vs target"],
+   how:"Expenses: 'EXPENSE: Category | £Amount | Description | Date'.",workflows:["reporting","ops-review"],stack:["Slack"],trigger:"Weekly Mon + manual expense logging"},
+];
+
+// ═══════════════════════════════════════════════════════════
+// DASHBOARD DATA
+// ═══════════════════════════════════════════════════════════
+
+const SCHEDULE=[
+  {time:"06:00",agent:"AdForge Sync",channel:"#media-buyer-war-room",color:"var(--amber)"},
+  {time:"07:30",agent:"CSR Management",channel:"#cs-command-centre",color:"var(--rose)",note:"Mon only"},
+  {time:"08:00",agent:"Telegram Brief",channel:"Telegram",color:"var(--cyan)"},
+  {time:"08:45",agent:"COO Agent",channel:"#operations-hq",color:"var(--teal)"},
+  {time:"09:00",agent:"CMO Agent",channel:"#media-buyer-war-room",color:"var(--blue)"},
+  {time:"09:15",agent:"CSO Agent",channel:"#sales-command-centre",color:"var(--purple)"},
+  {time:"09:45",agent:"CEO Agent",channel:"#directors-board-room",color:"var(--green)"},
+];
+
+const TEAM=[
+  {name:"Justine",role:"CSR Manager",accounts:"Oversees all, handles escalations",color:"var(--blue)"},
+  {name:"Samantha",role:"CSR",accounts:"Laser Skin locations, AINS, Belgrave, The Laser Clinic, Contour",color:"var(--purple)"},
+  {name:"Ryla",role:"SDR / CSR",accounts:"J&J, AR Smiles, Pellis & Co, Totally Transformed, Rejuven, Pro Aesthetics",color:"var(--teal)"},
+];
+
+const QUICK_LINKS=[
+  {label:"CSR Operations Hub",url:"https://dashboards.infinityclients.com/csr-operations-hub",icon:"🖥",color:"var(--blue)"},
+  {label:"Rowforge Database",url:"https://db.rowforge.io",icon:"🗄",color:"var(--green)"},
+  {label:"Make.com Scenarios",url:"https://make.com",icon:"⚡",color:"var(--purple)"},
+  {label:"GoHighLevel CRM",url:"https://app.gohighlevel.com",icon:"📋",color:"var(--amber)"},
+  {label:"AIOS GitHub Repo",url:"https://github.com/tyrell35/infinity-clients-aios",icon:"💻",color:"var(--teal)"},
+  {label:"AdForge HQ",url:"https://adforge-dashboard-puce.vercel.app",icon:"📊",color:"var(--rose)"},
+];
+
+// ═══════════════════════════════════════════════════════════
+// APP
+// ═══════════════════════════════════════════════════════════
+
+function App(){
+  const [page,setPage]=useState("dashboard");
+  const [search,setSearch]=useState("");
+  const [cat,setCat]=useState("all");
+  const [wf,setWf]=useState(null);
+  const [selected,setSelected]=useState(null);
+  const searchRef=useRef(null);
+
+  useEffect(()=>{
+    const h=e=>{
+      if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();setPage("directory");setTimeout(()=>searchRef.current?.focus(),100)}
+      if(e.key==="Escape"){setSelected(null);setSearch("")}
+    };
+    window.addEventListener("keydown",h);
+    return ()=>window.removeEventListener("keydown",h);
+  },[]);
+
+  const filtered=useMemo(()=>ITEMS.filter(i=>{
+    const mc=cat==="all"||i.category===cat;
+    const mw=!wf||i.workflows.includes(wf);
+    const ms=!search||i.name.toLowerCase().includes(search.toLowerCase())||i.desc.toLowerCase().includes(search.toLowerCase())||i.caps.some(c=>c.toLowerCase().includes(search.toLowerCase()));
+    return mc&&mw&&ms;
+  }),[cat,wf,search]);
+
+  const liveCount=ITEMS.filter(i=>i.status==="live").length;
+  const buildCount=ITEMS.filter(i=>i.status==="in-build").length;
+
+  return(
+    <div style={{minHeight:"100vh",background:"var(--bg-0)"}}>
+      {/* NAV */}
+      <nav style={{position:"sticky",top:0,zIndex:100,background:"rgba(6,6,11,0.85)",backdropFilter:"blur(20px)",borderBottom:"1px solid var(--bdr)",padding:"0 40px",display:"flex",alignItems:"center",justifyContent:"space-between",height:60}}>
+        <div style={{display:"flex",alignItems:"center",gap:14}}>
+          <div style={{width:36,height:36,borderRadius:10,background:"linear-gradient(135deg,var(--blue),var(--purple))",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:14,color:"white"}} className="mono">IC</div>
+          <div>
+            <div style={{fontSize:15,fontWeight:700,letterSpacing:"-0.3px"}}>AIOS Command Center</div>
+            <div style={{fontSize:10,color:"var(--t3)"}} className="mono">Infinity Clients</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:4}}>
+          {[{id:"dashboard",label:"Dashboard",icon:"◉"},{id:"directory",label:"Directory",icon:"☰"}].map(p=>(
+            <button key={p.id} onClick={()=>setPage(p.id)} style={{padding:"8px 18px",borderRadius:8,border:"1px solid "+(page===p.id?"var(--blue)":"transparent"),background:page===p.id?"var(--g-blue)":"transparent",color:page===p.id?"var(--t1)":"var(--t2)",fontSize:13,fontWeight:600,transition:"all 0.2s",display:"flex",alignItems:"center",gap:6}}>
+              <span style={{fontSize:10}}>{p.icon}</span>{p.label}
+            </button>
+          ))}
+        </div>
+        <div style={{display:"flex",gap:16,alignItems:"center"}}>
+          <span className="mono" style={{fontSize:11,color:"var(--t3)"}}>
+            <span style={{display:"inline-block",width:7,height:7,borderRadius:"50%",background:"var(--green)",marginRight:6,boxShadow:"0 0 6px var(--green)"}}></span>
+            {liveCount} live
+          </span>
+          <span className="mono" style={{fontSize:11,color:"var(--t3)"}}>
+            <span style={{display:"inline-block",width:7,height:7,borderRadius:"50%",background:"var(--amber)",marginRight:6}}></span>
+            {buildCount} building
+          </span>
+        </div>
+      </nav>
+
+      {page==="dashboard"?<Dashboard setPage={setPage} setCat={setCat} setWf={setWf}/>:
+       <Directory search={search} setSearch={setSearch} cat={cat} setCat={setCat} wf={wf} setWf={setWf} filtered={filtered} selected={selected} setSelected={setSelected} searchRef={searchRef}/>}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════
+
+function Dashboard({setPage,setCat,setWf}){
+  const goTo=(c,w)=>{setCat(c||"all");setWf(w||null);setPage("directory")};
+  return(
+    <div style={{maxWidth:1200,margin:"0 auto",padding:"32px 40px 80px",animation:"fadeUp 0.4s ease"}}>
+      {/* HERO */}
+      <div style={{textAlign:"center",marginBottom:48,position:"relative"}}>
+        <div style={{position:"absolute",top:"-40px",left:"50%",transform:"translateX(-50%)",width:500,height:250,background:"radial-gradient(ellipse,var(--g-blue),transparent 70%)",pointerEvents:"none"}}></div>
+        <h1 style={{fontSize:36,fontWeight:900,letterSpacing:"-1px",marginBottom:8,position:"relative"}}>Mission Control</h1>
+        <p style={{fontSize:15,color:"var(--t2)",position:"relative"}}>Everything Infinity Clients runs on — in one place.</p>
+      </div>
+
+      {/* STATS ROW */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:32}}>
+        {[
+          {n:ITEMS.filter(i=>i.category==="skills").length,l:"Claude Skills",c:"var(--blue)",click:()=>goTo("skills")},
+          {n:ITEMS.filter(i=>i.category==="platforms").length,l:"Platforms & Apps",c:"var(--purple)",click:()=>goTo("platforms")},
+          {n:ITEMS.filter(i=>i.category==="agents").length,l:"Boardroom Agents",c:"var(--green)",click:()=>goTo("agents")},
+          {n:ITEMS.filter(i=>i.category==="ops"||i.category==="channels").length,l:"Ops & Channels",c:"var(--teal)",click:()=>goTo("ops")},
+        ].map((s,i)=>(
+          <button key={i} onClick={s.click} style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:14,padding:"20px 18px",textAlign:"left",transition:"all 0.2s",cursor:"pointer"}} onMouseOver={e=>{e.currentTarget.style.borderColor="var(--bdr-a)";e.currentTarget.style.transform="translateY(-2px)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.transform="translateY(0)"}}>
+            <div style={{fontSize:32,fontWeight:900,color:s.c,letterSpacing:"-1px"}} className="mono">{s.n}</div>
+            <div style={{fontSize:13,color:"var(--t2)",marginTop:4}}>{s.l}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* QUICK LINKS */}
+      <div style={{marginBottom:32}}>
+        <h2 style={{fontSize:12,fontWeight:600,color:"var(--t3)",letterSpacing:"1px",textTransform:"uppercase",marginBottom:14}} className="mono">Quick Access</h2>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+          {QUICK_LINKS.map((q,i)=>(
+            <a key={i} href={q.url} target="_blank" rel="noopener" style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:12,padding:"16px 18px",display:"flex",alignItems:"center",gap:12,transition:"all 0.2s",textDecoration:"none",color:"var(--t1)"}} onMouseOver={e=>{e.currentTarget.style.borderColor=q.color;e.currentTarget.style.transform="translateY(-1px)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.transform="translateY(0)"}}>
+              <span style={{fontSize:22}}>{q.icon}</span>
+              <div>
+                <div style={{fontSize:14,fontWeight:600}}>{q.label}</div>
+                <div style={{fontSize:11,color:"var(--t3)"}} className="mono">{q.url.replace("https://","").split("/")[0]}</div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* TWO COLUMNS */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+
+        {/* DAILY SCHEDULE */}
+        <div style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:14,padding:24}}>
+          <h2 style={{fontSize:12,fontWeight:600,color:"var(--t3)",letterSpacing:"1px",textTransform:"uppercase",marginBottom:16}} className="mono">Daily Agent Schedule (UTC)</h2>
+          <div style={{display:"flex",flexDirection:"column",gap:2}}>
+            {SCHEDULE.map((s,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderRadius:8,background:i%2===0?"rgba(255,255,255,0.02)":"transparent"}}>
+                <span className="mono" style={{fontSize:13,fontWeight:700,color:s.color,minWidth:48}}>{s.time}</span>
+                <span style={{flex:1,fontSize:13,fontWeight:600}}>{s.agent}</span>
+                <span className="mono" style={{fontSize:11,color:"var(--t3)"}}>{s.channel}</span>
+                {s.note&&<span className="mono" style={{fontSize:9,color:"var(--amber)",background:"rgba(255,215,64,0.1)",padding:"2px 6px",borderRadius:4}}>{s.note}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* TEAM */}
+        <div style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:14,padding:24}}>
+          <h2 style={{fontSize:12,fontWeight:600,color:"var(--t3)",letterSpacing:"1px",textTransform:"uppercase",marginBottom:16}} className="mono">CSR Team & Accounts</h2>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {TEAM.map((t,i)=>(
+              <div key={i} style={{padding:"14px 16px",borderRadius:10,border:"1px solid var(--bdr)",background:"var(--bg-2)"}}>
+                <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:6}}>
+                  <div style={{width:32,height:32,borderRadius:8,background:t.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:800,color:"white"}}>{t.name[0]}</div>
+                  <div>
+                    <div style={{fontSize:14,fontWeight:700}}>{t.name}</div>
+                    <div className="mono" style={{fontSize:10,color:"var(--t3)"}}>{t.role}</div>
+                  </div>
+                </div>
+                <div style={{fontSize:12,color:"var(--t2)",lineHeight:1.5,paddingLeft:42}}>{t.accounts}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* WORKFLOW SHORTCUTS */}
+      <div style={{marginTop:32}}>
+        <h2 style={{fontSize:12,fontWeight:600,color:"var(--t3)",letterSpacing:"1px",textTransform:"uppercase",marginBottom:14}} className="mono">I Want To...</h2>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+          {WORKFLOWS.map(w=>(
+            <button key={w.id} onClick={()=>{setWf(w.id);setPage("directory")}} style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:12,padding:"18px 16px",display:"flex",alignItems:"center",gap:12,transition:"all 0.2s",textAlign:"left",color:"var(--t1)"}} onMouseOver={e=>{e.currentTarget.style.borderColor=`var(${w.color})`;e.currentTarget.style.transform="translateY(-1px)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.transform="translateY(0)"}}>
+              <span style={{fontSize:24}}>{w.icon}</span>
+              <div>
+                <div style={{fontSize:14,fontWeight:600}}>{w.label}</div>
+                <div className="mono" style={{fontSize:10,color:"var(--t3)"}}>{ITEMS.filter(i=>i.workflows.includes(w.id)).length} tools available</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// DIRECTORY
+// ═══════════════════════════════════════════════════════════
+
+function Directory({search,setSearch,cat,setCat,wf,setWf,filtered,selected,setSelected,searchRef}){
+  return(
+    <div style={{maxWidth:1400,margin:"0 auto",padding:"24px 40px 80px",animation:"fadeUp 0.3s ease"}}>
+      {/* SEARCH */}
+      <div style={{position:"relative",marginBottom:20}}>
+        <span style={{position:"absolute",left:16,top:"50%",transform:"translateY(-50%)",color:"var(--t3)",fontSize:16}}>⌕</span>
+        <input ref={searchRef} type="text" placeholder="Search tools, platforms, agents, channels..." value={search} onChange={e=>setSearch(e.target.value)} style={{width:"100%",padding:"14px 20px 14px 44px",background:"var(--bg-2)",border:"1px solid var(--bdr)",borderRadius:14,color:"var(--t1)",fontSize:15,outline:"none",transition:"border 0.2s"}} onFocus={e=>e.target.style.borderColor="var(--blue)"} onBlur={e=>e.target.style.borderColor="var(--bdr)"}/>
+        <span className="mono" style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)",fontSize:11,color:"var(--t3)",background:"var(--bg-card)",padding:"3px 8px",borderRadius:6,border:"1px solid var(--bdr)"}}>⌘K</span>
+      </div>
+
+      {/* CATEGORY PILLS */}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
+        {CATEGORIES.map(c=>(
+          <button key={c.id} onClick={()=>setCat(c.id)} style={{padding:"8px 16px",borderRadius:10,border:"1px solid "+(cat===c.id?"var(--blue)":"var(--bdr)"),background:cat===c.id?"var(--g-blue)":"transparent",color:cat===c.id?"var(--t1)":"var(--t2)",fontSize:13,fontWeight:500,transition:"all 0.2s",display:"flex",alignItems:"center",gap:6}}>
+            {c.icon} {c.label}
+            <span className="mono" style={{fontSize:10,opacity:0.5}}>{c.id==="all"?ITEMS.length:ITEMS.filter(i=>i.category===c.id).length}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* WORKFLOW PILLS */}
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:24,alignItems:"center"}}>
+        <span className="mono" style={{fontSize:11,color:"var(--t3)",marginRight:6}}>I WANT TO:</span>
+        {WORKFLOWS.map(w=>(
+          <button key={w.id} onClick={()=>setWf(wf===w.id?null:w.id)} style={{padding:"6px 14px",borderRadius:20,border:"1px solid "+(wf===w.id?"var(--purple)":"var(--bdr)"),background:wf===w.id?"var(--g-purple)":"transparent",color:wf===w.id?"var(--t1)":"var(--t3)",fontSize:12,fontWeight:500,transition:"all 0.2s"}}>
+            {w.icon} {w.label}
+          </button>
+        ))}
+      </div>
+
+      {/* GRID */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(340px,1fr))",gap:14}}>
+        {filtered.length===0&&(
+          <div style={{gridColumn:"1/-1",textAlign:"center",padding:"80px 20px",color:"var(--t3)"}}>
+            <div style={{fontSize:18,color:"var(--t2)",marginBottom:6}}>No matches found</div>
+            <div>Try a different search or clear your filters.</div>
+          </div>
+        )}
+        {filtered.map(item=>{
+          const st=STATUS[item.status];
+          const cl=CATEGORIES.find(c=>c.id===item.category);
+          return(
+            <div key={item.id} onClick={()=>setSelected(item)} style={{background:"var(--bg-card)",border:"1px solid var(--bdr)",borderRadius:14,padding:20,cursor:"pointer",transition:"all 0.25s",position:"relative"}} onMouseOver={e=>{e.currentTarget.style.borderColor="var(--bdr-a)";e.currentTarget.style.background="var(--bg-card-h)";e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow="0 8px 32px rgba(0,0,0,0.3)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.background="var(--bg-card)";e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none"}}>
+              <div className="mono" style={{fontSize:10,color:"var(--t3)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:6}}>{cl?.icon} {cl?.label}</div>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                <div style={{fontSize:16,fontWeight:700,letterSpacing:"-0.3px",lineHeight:1.2,flex:1}}>{item.name}</div>
+                <span className="mono" style={{fontSize:10,fontWeight:600,padding:"3px 8px",borderRadius:6,letterSpacing:"0.5px",color:st.color,background:st.bg,flexShrink:0,marginLeft:10}}>{st.label}</span>
+              </div>
+              <div style={{fontSize:13,color:"var(--t2)",lineHeight:1.5,marginBottom:14,display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{item.desc}</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+                {item.stack.slice(0,4).map((t,i)=>(<span key={i} className="mono" style={{fontSize:10,color:"var(--t3)",background:"rgba(255,255,255,0.04)",padding:"3px 8px",borderRadius:5}}>{t}</span>))}
+                {item.stack.length>4&&<span className="mono" style={{fontSize:10,color:"var(--t3)",background:"rgba(255,255,255,0.04)",padding:"3px 8px",borderRadius:5}}>+{item.stack.length-4}</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* MODAL */}
+      {selected&&(
+        <div onClick={()=>setSelected(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(8px)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:24,animation:"fadeIn 0.2s ease"}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"var(--bg-1)",border:"1px solid var(--bdr-a)",borderRadius:20,width:"100%",maxWidth:640,maxHeight:"85vh",overflowY:"auto",animation:"fadeUp 0.25s ease"}}>
+            <div style={{padding:"28px 28px 0",display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+              <div>
+                <div className="mono" style={{fontSize:10,color:"var(--t3)",textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:4}}>{CATEGORIES.find(c=>c.id===selected.category)?.icon} {CATEGORIES.find(c=>c.id===selected.category)?.label}</div>
+                <h2 style={{fontSize:22,fontWeight:800,letterSpacing:"-0.5px"}}>{selected.name}</h2>
+                <span className="mono" style={{display:"inline-block",marginTop:8,fontSize:10,fontWeight:600,padding:"3px 8px",borderRadius:6,color:STATUS[selected.status].color,background:STATUS[selected.status].bg}}>{STATUS[selected.status].label}</span>
+              </div>
+              <button onClick={()=>setSelected(null)} style={{width:32,height:32,borderRadius:8,border:"1px solid var(--bdr)",background:"transparent",color:"var(--t3)",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.2s"}} onMouseOver={e=>{e.currentTarget.style.borderColor="var(--rose)";e.currentTarget.style.color="var(--rose)"}} onMouseOut={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.color="var(--t3)"}}>✕</button>
+            </div>
+            <div style={{padding:"20px 28px 28px"}}>
+              <p style={{fontSize:14,color:"var(--t2)",lineHeight:1.6,marginBottom:24}}>{selected.desc}</p>
+
+              <Section title="Capabilities">{selected.caps.map((c,i)=>(<div key={i} style={{fontSize:13,color:"var(--t2)",padding:"6px 0 6px 16px",position:"relative",lineHeight:1.4}}><span style={{position:"absolute",left:0,color:"var(--blue)"}}>▸</span>{c}</div>))}</Section>
+
+              <Section title="How to Use"><div style={{fontSize:13,color:"var(--t2)",lineHeight:1.6,background:"var(--bg-card)",padding:"14px 16px",borderRadius:10,border:"1px solid var(--bdr)"}}>{selected.how}</div></Section>
+
+              <Section title="Trigger / Access">
+                <div className="mono" style={{fontSize:13,color:"var(--teal)",background:"rgba(45,212,191,0.08)",padding:"10px 14px",borderRadius:8,border:"1px solid rgba(45,212,191,0.15)",lineHeight:1.4}}>
+                  {selected.trigger}
+                </div>
+                {selected.link&&<a href={selected.link} target="_blank" rel="noopener" style={{display:"inline-block",marginTop:8,fontSize:12,color:"var(--blue)",textDecoration:"underline"}}>Open →</a>}
+              </Section>
+
+              <Section title="Tech Stack"><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{selected.stack.map((t,i)=>(<span key={i} className="mono" style={{fontSize:11,background:"var(--bg-card)",border:"1px solid var(--bdr)",padding:"4px 10px",borderRadius:6,color:"var(--t2)"}}>{t}</span>))}</div></Section>
+
+              <Section title="Related Workflows"><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{selected.workflows.map(wId=>{const w=WORKFLOWS.find(x=>x.id===wId);return w?(<span key={wId} style={{fontSize:12,padding:"5px 12px",borderRadius:20,background:"var(--g-purple)",border:"1px solid rgba(139,92,246,0.2)",color:"var(--t2)"}}>{w.icon} {w.label}</span>):null;})}</div></Section>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Section({title,children}){
+  return(<div style={{marginBottom:22}}><h3 className="mono" style={{fontSize:11,textTransform:"uppercase",letterSpacing:"1px",color:"var(--t3)",marginBottom:10}}>{title}</h3>{children}</div>);
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
